@@ -83,10 +83,19 @@ pid-controller-lib/
 ├── pid.c                      # PID 控制器实现
 ├── docs/
 │   └── tuning-guide.md        # PID 调参指南（详细版）
+├── sim/                       # ⭐ 仿真实验台（零硬件，克隆即跑）
+│   ├── motor_sim.c            #   电机启动响应曲线（ASCII 图）
+│   ├── param_lab.c            #   参数实验台：./exp kp ki kd 一行出结果
+│   ├── EXPERIMENTS.md         #   7 组参数整定实验数据与结论
+│   ├── Makefile / build.bat   #   Linux / Windows 一键编译
+│   └── pid.h / pid.c          #   极简教学版核心（带逐行中文注释）
 └── examples/
     ├── basic_example.c        # 基本使用示例（可在 PC 上运行）
     └── motor_speed_control.c  # 电机速度控制示例（STM32）
 ```
+
+> **没有硬件？先去 [sim/](sim/) 跑一遍**：`make && ./exp 5 0.5 0`，
+> 7 个周期收敛零超调——所有实验数据在 [sim/EXPERIMENTS.md](sim/EXPERIMENTS.md) 可复现。
 
 ## 快速开始
 
