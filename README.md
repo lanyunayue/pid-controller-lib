@@ -1,416 +1,91 @@
 # pid-controller-lib
 
-通用 PID 控制算法 C 语言库，支持位置式和增量式 PID，集成积分分离、抗积分饱和、微分先行等高级特性。
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-## 📌 项目说明
+A small, platform-independent C PID controller library with positional and incremental forms, output/integral clamping, integral separation, derivative-on-measurement and anti-windup. A host-side simulation harness is included for exploring step responses without hardware.
 
-> 这是我学习 **PID 控制** 时的练手项目，从最基础的位置式 PID 开始写，一步一步加上了增量式、积分分离、抗积分饱和、微分先行这些功能，最终整理成了这个库。
->
-> 说实话，PID 这东西"人人都听过，个个都会调，但真要做好没那么简单"。课本上的公式就三行，工程上的坑却数不清。从理论到实践的差距，真的只有踩过坑才知道。
->
-> 代码是边学边写的，注释尽量写得详细了。如果有不对的地方，欢迎提 issue 指正，一起交流学习！🙏
+> **Status:** learning-oriented control library with examples and a first-order motor simulation. It has not been tuned or validated on a real motor in this repository; verify gains on the target plant.
 
-## 📚 我的学习路径
+## Features
 
-学 PID 我是按照下面这个顺序来的，从简单到复杂，每一步都自己动手写代码验证：
+- Positional PID and incremental PID in the same handle type
+- Output limits and integral limits
+- Integral separation (disable integration when `|error|` exceeds a threshold)
+- Derivative-on-measurement mode to reduce setpoint-change kick
+- Anti-windup (conditional integration near output saturation)
+- Pure C implementation with no RTOS or HAL dependency; `dt` is passed to the controller
+- Step-response motor simulation and parameter-sweep lab under `sim/`
 
-```
-第1步：PID 原理入门
-  ├── 了解 PID 三个字母分别代表啥（比例、积分、微分）
-  ├── 理解每个环节的作用：P 是基础，I 消静差，D 抑制超调
-  ├── 看懂阶跃响应曲线：超调量、调节时间、稳态误差
-  └── 先在脑子里建立"比例-积分-微分"的直观认识
-
-第2步：位置式 PID
-  ├── 写出最基础的公式：output = Kp*e + Ki*∫e + Kd*de/dt
-  ├── 离散化：用累加代替积分，用差分代替微分
-  ├── 写代码实现，在 PC 上用 Python 跑个仿真
-  ├── 加上输出限幅（不然输出值会上天）
-  └── 实际在单片机上跑一跑，感受一下调参
-
-第3步：增量式 PID
-  ├── 推导增量式公式：Δu = Kp*(e(k)-e(k-1)) + Ki*e(k) + Kd*(e(k)-2e(k-1)+e(k-2))
-  ├── 对比位置式和增量式的区别和适用场景
-  ├── 理解为什么增量式抗干扰好、切换无冲击
-  └── 什么场景用位置式、什么场景用增量式，心里要有数
-
-第4步：积分分离
-  ├── 理解积分饱和是怎么来的
-  ├── 实现思路：误差大的时候不积分，误差小了再积分
-  ├── 调积分分离阈值的经验
-  └── 对比加与不加的阶跃响应曲线，效果肉眼可见
-
-第5步：变积分（进行中）
-  ├── 思路：误差大时积分弱，误差小时积分强
-  ├── 实现：根据误差大小动态调整积分权重
-  └── 比积分分离更平滑，但参数也更多了
-
-第6步：不完全微分（进行中）
-  ├── 理解标准微分的问题：对噪声太敏感
-  ├── 加入一阶低通滤波，微分项更平滑
-  └── 牺牲一点响应速度，换来了稳定性
-
-第7步：进阶方向（计划中）
-  ├── 模糊 PID：用模糊逻辑动态调参
-  ├── 神经网络 PID：用 NN 自适应调整参数
-  ├── 前馈控制：提前量补偿，提高响应速度
-  └── 自适应 PID：根据系统状态自动调参
-```
-
-## 项目简介
-
-本项目提供一个功能完善、易于使用的 PID 控制器库，适用于电机调速、温度控制、位置控制等各种嵌入式控制场景。库代码采用纯 C 实现，无外部依赖，可直接集成到任意 MCU 工程中。
-
-## 特性
-
-- 支持位置式 PID（Position PID）和增量式 PID（Incremental PID）
-- 输出限幅保护，防止控制量超出执行机构范围
-- 积分限幅，限制积分项累积上限
-- 积分分离，大偏差时停止积分，减小超调
-- 抗积分饱和（积分遇限削弱），输出饱和时停止积分累积
-- 微分先行，微分项作用于反馈量，抑制设定值突变冲击
-- 支持运行中动态修改 PID 参数
-- 详细的中文注释，代码结构清晰
-- 平台无关，纯 C 实现，无外部依赖
-
-## 文件结构
+## Files
 
 ```
 pid-controller-lib/
-├── README.md                  # 项目说明文档
-├── LICENSE                    # MIT 开源协议
-├── pid.h                      # PID 控制器头文件
-├── pid.c                      # PID 控制器实现
-├── docs/
-│   └── tuning-guide.md        # PID 调参指南（详细版）
-├── sim/                       # ⭐ 仿真实验台（零硬件，克隆即跑）
-│   ├── motor_sim.c            #   电机启动响应曲线（ASCII 图）
-│   ├── param_lab.c            #   参数实验台：./exp kp ki kd 一行出结果
-│   ├── EXPERIMENTS.md         #   7 组参数整定实验数据与结论
-│   ├── Makefile / build.bat   #   Linux / Windows 一键编译
-│   └── pid.h / pid.c          #   极简教学版核心（带逐行中文注释）
-└── examples/
-    ├── basic_example.c        # 基本使用示例（可在 PC 上运行）
-    └── motor_speed_control.c  # 电机速度控制示例（STM32）
+├── pid.h / pid.c              # library implementation
+├── examples/basic_example.c   # minimal usage example
+├── examples/motor_speed_control.c
+├── docs/tuning-guide.md       # tuning notes
+└── sim/                       # host simulation: first-order motor plant
+    ├── motor_sim.c            # ASCII response plot
+    ├── param_lab.c            # one-line metrics for a (kp, ki, kd) triple
+    ├── Makefile / build.bat
+    └── EXPERIMENTS.md
 ```
 
-> **没有硬件？先去 [sim/](sim/) 跑一遍**：`make && ./exp 5 0.5 0`，
-> 7 个周期收敛零超调——所有实验数据在 [sim/EXPERIMENTS.md](sim/EXPERIMENTS.md) 可复现。
+## Quick start
 
-## 快速开始
-
-### 1. 添加文件到工程
-
-将 `pid.h` 和 `pid.c` 添加到你的工程中。
-
-### 2. 基本使用（位置式 PID）
+### 1. Use the library
 
 ```c
 #include "pid.h"
 
 pid_t pid;
-
-/* 初始化：位置式 PID，Kp=2.0, Ki=0.5, Kd=0.1, 采样周期 10ms */
-pid_init(&pid, PID_POSITION, 2.0f, 0.5f, 0.1f, 0.01f);
-
-/* 设置输出限幅 */
-pid_set_output_limit(&pid, -100.0f, 100.0f);
-
-/* 设置目标值 */
-pid_set_target(&pid, 50.0f);
-
-/* 在定时器中断或主循环中周期调用 */
-float feedback = get_sensor_value();   /* 获取反馈值 */
-float output = pid_compute(&pid, feedback);  /* 计算 PID 输出 */
-set_actuator_output(output);           /* 输出到执行机构 */
-```
-
-### 3. 增量式 PID
-
-```c
-#include "pid.h"
-
-pid_t pid;
-
-/* 初始化增量式 PID */
-pid_init(&pid, PID_INCREMENTAL, 1.8f, 0.3f, 0.05f, 0.01f);
-
+pid_init(&pid, PID_POSITION, /*kp*/ 2.0f, /*ki*/ 0.5f, /*kd*/ 0.0f, /*dt*/ 0.01f);
 pid_set_output_limit(&pid, 0.0f, 100.0f);
-pid_set_target(&pid, target_value);
+pid_set_integral_limit(&pid, -50.0f, 50.0f);
+pid_set_integral_separation(&pid, 20.0f);      /* 0 disables */
+pid_set_derivative_on_measurement(&pid, 1);    /* derivative on feedback */
+pid_set_anti_windup(&pid, 1);
+pid_set_target(&pid, 100.0f);
 
-/* 周期调用，output 为绝对输出值（内部自动累积增量） */
-float output = pid_compute(&pid, feedback);
+float output = pid_compute(&pid, measured_speed);  /* call every dt */
 ```
 
-## API 说明
+Return values of configuration functions are `0` on success and `-1` on invalid arguments. `pid_reset()` clears the integral and error history; `pid_get_output()` and `pid_get_error()` return the latest state.
 
-### 初始化与配置
+### 2. Run the host simulation
 
-| 函数名 | 功能 |
-|--------|------|
-| `pid_init` | 初始化 PID 控制器，指定类型和参数 |
-| `pid_set_params` | 动态设置 Kp、Ki、Kd 参数 |
-| `pid_get_params` | 获取当前 PID 参数 |
-| `pid_set_target` | 设置目标值（设定值） |
+Linux / WSL / macOS:
 
-### 限幅配置
-
-| 函数名 | 功能 |
-|--------|------|
-| `pid_set_output_limit` | 设置输出限幅范围 |
-| `pid_set_integral_limit` | 设置积分项限幅范围 |
-
-### 高级功能
-
-| 函数名 | 功能 |
-|--------|------|
-| `pid_set_integral_separation` | 设置积分分离阈值（0 为禁用） |
-| `pid_set_derivative_on_measurement` | 设置微分先行模式 |
-| `pid_set_anti_windup` | 设置抗积分饱和开关 |
-
-### 核心运算
-
-| 函数名 | 功能 |
-|--------|------|
-| `pid_compute` | 执行一次 PID 计算，返回输出值 |
-| `pid_reset` | 重置 PID 状态（清除积分和历史误差） |
-| `pid_get_output` | 获取当前输出值 |
-| `pid_get_error` | 获取当前误差值 |
-
-## 功能详解
-
-### 位置式 vs 增量式
-
-| 特性 | 位置式 PID | 增量式 PID |
-|------|-----------|-----------|
-| 输出 | 控制量绝对值 | 控制量增量 |
-| 适用场景 | 大多数控制场景 | 步进电机、阀门等增量执行机构 |
-| 抗干扰 | 一般 | 较好（误动作影响小） |
-| 积分饱和 | 需要处理 | 不明显 |
-| 手动/自动切换 | 有冲击 | 无冲击 |
-
-### 积分分离
-
-当误差绝对值大于设定阈值时，暂停积分项累积，避免系统在启动或大幅调整时积分项过大导致的超调。
-
-```c
-/* 误差超过 20 时停止积分 */
-pid_set_integral_separation(&pid, 20.0f);
+```bash
+cd sim
+make
+./motor_sim             # ASCII step response curve
+./param_lab 5 0.5 0     # peak / settling / final value for one parameter set
 ```
 
-### 抗积分饱和
+Windows with MinGW: run `sim\build.bat` or compile `motor_sim.c` and `param_lab.c` with `pid.c` as shown in `sim/Makefile`.
 
-当输出已经达到限幅值时，如果误差方向仍然使输出继续增大，则停止积分累加，防止积分项继续饱和。
+The simulated plant is a first-order lag: `speed += 0.1 * (u - speed)` with target speed 100. See [`sim/EXPERIMENTS.md`](sim/EXPERIMENTS.md) for recorded parameter comparisons (for example, pure P has steady-state error; increasing I removes it but adds overshoot; a small D reduces overshoot).
 
-```c
-pid_set_anti_windup(&pid, 1);  /* 启用 */
-```
+## API overview
 
-### 微分先行
+| Function | Purpose |
+|---|---|
+| `pid_init()` | Initialize type, gains and sample time |
+| `pid_set_params()` / `pid_get_params()` | Change or read gains |
+| `pid_set_output_limit()` / `pid_set_integral_limit()` | Clamp output and integral term |
+| `pid_set_integral_separation()` | Stop integration when error is large |
+| `pid_set_derivative_on_measurement()` | Choose derivative on feedback or error |
+| `pid_set_anti_windup()` | Enable conditional integration |
+| `pid_set_target()` / `pid_compute()` / `pid_get_output()` / `pid_get_error()` / `pid_reset()` | Runtime control |
 
-标准 PID 的微分项作用于误差，当设定值突变时会产生很大的微分冲击。微分先行将微分项改为作用于反馈量，可以有效抑制设定值变化时的输出冲击。
+## Limitations and notes
 
-```c
-pid_set_derivative_on_measurement(&pid, 1);  /* 启用微分先行 */
-```
+- Single-precision floating point only; not tuned for fixed-point MCUs.
+- No auto-tuning, cascade/feed-forward loop manager or actuator saturation model beyond output clamping.
+- Simulation parameters demonstrate trends only; real motors, loads, encoders and supply limits require re-tuning on hardware.
+- See [`docs/tuning-guide.md`](docs/tuning-guide.md) for the tuning checklist.
 
-## PID 参数调试指南（简版）
+## License
 
-更详细的调参指南请参考 [docs/tuning-guide.md](docs/tuning-guide.md)。
-
-### 调试步骤（试凑法）
-
-1. **先调比例（P）**
-   - 设置 Ki = 0，Kd = 0
-   - 从小到大调整 Kp，直到系统出现等幅振荡
-   - 取此时 Kp 的 0.6~0.8 作为最终值
-
-2. **再加积分（I）**
-   - 保持 Kp 不变，从小到大增加 Ki
-   - 观察系统消除静差的速度和超调量
-   - 直到稳态误差满足要求且超调可接受
-
-3. **最后加微分（D）**
-   - 保持 Kp、Ki 不变，从小到大增加 Kd
-   - 微分会加快响应速度但会放大噪声
-   - 根据系统超调量和响应速度折中选择
-
-### 参数影响规律
-
-| 参数 | 增大 | 减小 |
-|------|------|------|
-| Kp | 响应变快，超调增大 | 响应变慢，超调减小 |
-| Ki | 消除静差加快，超调增大 | 消除静差变慢，超调减小 |
-| Kd | 抑制超调，抗干扰变差 | 超调增大，抗干扰变好 |
-
-### 常见问题
-
-- **系统振荡**：Kp 过大或 Kd 过小，减小 Kp 或增大 Kd
-- **响应太慢**：Kp 太小，增大 Kp；或 Ki 太小，增大 Ki
-- **超调太大**：Kp 或 Ki 过大，减小之；或启用积分分离
-- **稳态误差大**：Ki 太小，增大 Ki；或积分限幅太小
-- **输出抖动**：Kd 太大，减小 Kd；或反馈信号噪声大，增加滤波
-
-## 使用示例
-
-### 电机调速
-
-```c
-pid_t motor_pid;
-
-/* 初始化 */
-pid_init(&motor_pid, PID_POSITION, 0.5f, 2.0f, 0.01f, 0.01f);
-pid_set_output_limit(&motor_pid, 0.0f, 100.0f);  /* PWM 0~100% */
-pid_set_integral_separation(&motor_pid, 50.0f);   /* 积分分离 */
-pid_set_derivative_on_measurement(&motor_pid, 1); /* 微分先行 */
-
-/* 设置目标转速 */
-pid_set_target(&motor_pid, 200.0f);  /* 200 RPM */
-
-/* 在 10ms 定时器中断中 */
-float speed = encoder_get_speed();
-float pwm = pid_compute(&motor_pid, speed);
-motor_set_pwm(pwm);
-```
-
-更多示例请参考 `examples/` 目录。
-
-## 注意事项
-
-1. **采样周期一致性**：`pid_compute` 的调用周期必须与初始化时设定的 `dt` 严格一致，否则积分和微分项会不准确。
-2. **浮点运算**：本库使用 float 类型，在没有 FPU 的 MCU 上运行速度较慢，可根据需要改为定点数实现。
-3. **积分项初值**：系统首次启动时积分项为 0，达到稳态需要一定时间。如需快速启动，可手动设置积分项初值。
-4. **微分噪声**：微分项对噪声敏感，如果反馈信号噪声较大，建议先对反馈信号进行滤波再送入 PID。
-5. **正作用 vs 反作用**：本库默认正作用（输出随误差增大而增大）。如果是反作用系统（如制冷控制），将 Kp、Ki、Kd 取负值即可。
-
-## 📖 参考资料
-
-学 PID 的路上看了不少资料，有些确实帮了大忙，列在这里感谢一下。
-
-### 书籍
-
-- **《自动控制原理》** — 胡寿松版，经典中的经典，虽然大部分内容偏理论，但 PID 相关的章节一定要看。
-- **《PID 控制器参数整定与实现》** — 比较偏工程实践，讲了很多实际调参的方法。
-- **《计算机控制技术》** — 于海生版，离散 PID 讲得很清楚，适合嵌入式开发看。
-
-### B 站视频教程
-
-- **DR_CAN** — 不用多说，自动控制领域的 B 站一哥，讲得深入浅出，从经典控制到现代控制都有。
-- **国科大 卢老师** — 《自动控制原理》课程，非常系统，适合打基础。
-- **正点原子** — STM32 教程里的 PID 章节，结合实际代码来讲，上手快。
-- **野火团队** — 电机控制系列视频，PID 调参讲得很实战。
-
-### GitHub 开源项目
-
-- **[https://github.com/br3ttb/Arduino-PID-Library](https://github.com/br3ttb/Arduino-PID-Library)** — Brett Beauregard 的 Arduino PID 库，非常经典，我的代码结构参考了这个。作者的博客也很值得一读。
-- **[https://github.com/pms67/PID](https://github.com/pms67/PID)** — 一个简洁的 C 语言 PID 实现，学习了积分分离和抗饱和的写法。
-- **[https://github.com/tekdemo/MiniPID-Java](https://github.com/tekdemo/MiniPID-Java)** — 虽然是 Java 的，但设计思路很清晰，参考了输出限幅的处理。
-
-### 技术博客
-
-- **[Brett Beauregard 的博客](http://brettbeauregard.com/blog/2011/04/improving-the-beginners-pid-introduction/)** — 《Improving the Beginner's PID》系列文章，强烈推荐！从最基础的 PID 一步步优化，讲得非常透彻。
-- **《PID 调参的那点事儿》** — CSDN 上的一篇文章，总结了很多工程上的调参经验。
-- **知乎专栏：《控制工程学习笔记》** — 有不少 PID 相关的干货文章。
-
-## 🚧 待完成功能
-
-想到的功能先列在这，慢慢实现吧，路还长着呢...
-
-- [ ] **变积分 PID** — 根据误差大小动态调整积分权重，比积分分离更平滑
-- [ ] **不完全微分 PID** — 微分项加一阶低通滤波，降低噪声敏感
-- [ ] **微分滤波** — 对微分项单独加滤波，和不完全微分有点类似
-- [ ] **模糊 PID** — 用模糊控制规则在线调整 PID 参数
-- [ ] **神经网络 PID** — 用 BP 神经网络自整定 PID 参数（听起来就难）
-- [ ] **前馈控制** — 加入前馈环节，提高系统响应速度
-- [ ] **自适应 PID** — 根据系统特性自动调整参数
-- [ ] ** Smith 预估器** — 解决大纯滞后系统的控制问题
-- [ ] **死区补偿** — 针对执行机构死区的补偿算法
-- [ ] **上位机调参工具** — Python + PyQt 写个调参助手，实时看曲线改参数
-- [ ] **仿真示例** — Python 仿真不同被控对象的 PID 响应
-
-## 💡 学习心得
-
-### 课本上的 PID vs 工程上的 PID
-
-课本上的 PID 是理想的：
-- 被控对象是精确的数学模型
-- 没有噪声，没有延迟
-- 执行机构是线性的
-- 参数算出来就直接用
-
-工程上的 PID 是骨感的：
-- 被控对象啥模型都没有，全靠试
-- 传感器有噪声，信号还可能抖
-- 执行机构有死区、有饱和、有滞环
-- 采样周期还不一定准
-
-所以我最大的体会就是：**PID 不是算出来的，是调出来的。** 理论给你方向，工程靠手感。
-
-### 调参口诀（都是血泪教训）
-
-网上的调参口诀挺多的，我自己也总结了几条：
-
-**参数整定找最佳，从小到大顺序查。**
-- 先 P 后 I 最后 D，一次只动一个参数
-- 每次改动幅度别太大，不然不知道是哪个参数起的作用
-
-**先是比例后积分，最后再把微分加。**
-- P 是基础，先把 P 调到差不多了再加 I
-- D 是锦上添花的，不是必须的，很多系统有 PI 就够了
-
-**曲线振荡很频繁，比例度盘要放大。**
-- 不对，应该是振荡太厉害要减小 Kp... 我一开始记错了，越调越振 😂
-
-**曲线漂浮绕大弯，比例度盘往小扳。**
-- 响应太慢、静差太大，就增大 Kp 或者加 Ki
-
-**曲线偏离回复慢，积分时间往下降。**
-- 消除静差太慢，就增大 Ki（积分时间减小等效于 Ki 增大）
-
-**曲线波动周期长，积分时间再加长。**
-- 超调太大、振荡次数多，就减小 Ki
-
-### 关于积分饱和
-
-积分饱和这玩意儿，课本上提了一句，我一开始没当回事。直到做电机调速的时候，启动的时候转速冲过了目标值好多，才发现积分饱和的威力。
-
-简单说就是：当输出已经限幅了，积分项还在不停地累加，等误差反向了，积分项要花好长时间才能退出来，这期间输出一直是饱和的，就导致了很大的超调。
-
-解决方法：
-1. 积分限幅 — 限制积分项的最大值
-2. 积分分离 — 大偏差的时候不积分
-3. 抗积分饱和 — 输出饱和时停止积分（遇限削弱）
-4. 用增量式 PID — 天然不容易饱和
-
-亲测积分分离 + 抗积分饱和一起用，效果最好。
-
-### 微分是把双刃剑
-
-D 项这东西，调好了能抑制超调、加快响应；调不好就是个噪声放大器，输出抖得根本没法用。
-
-我的经验：
-- 反馈信号干净的话（比如编码器测速），可以加 D
-- 反馈信号噪声大的话（比如温度传感器、压力传感器），尽量别加 D，或者加了也要配滤波
-- 微分先行（Derivative on Measurement）是个好东西，设定值突变的时候不会冲一下
-- 不完全微分会更稳一些，有机会一定要实现
-
-### 给新手的建议
-
-1. **先搞明白每个参数的作用**，别上来就一通乱调
-2. **一次只改一个参数**，改完观察效果，再改下一个
-3. **一定要看曲线！** 靠眼睛看现象调不准，用串口打数据出来看波形
-4. **先 P 后 I 最后 D**，顺序别搞反
-5. **很多时候 PI 就够了**，D 项不是必须的，别啥系统都往上堆
-6. **理论学习很重要，但动手更重要**，焊个小板子，买个小电机，比看十遍书都管用
-7. **调参没有标准答案**，能满足需求的参数就是好参数
-
----
-
-## 许可证
-
-MIT License - 详见 [LICENSE](LICENSE) 文件
-
-## 作者
-
-- **lanyunayue** - 初始版本
-- 日期：2024-06-20
+MIT — see [`LICENSE`](LICENSE).
