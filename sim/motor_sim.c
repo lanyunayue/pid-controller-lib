@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include "pid.h"
 
-#define TARGET  100.0f    /* 目标转速 */
-#define STEPS   50        /* 仿真 50 个控制周期 */
+#define TARGET  100.0f    /* target speed */
+#define STEPS   50        /* number of control periods */
 
-/* 电机最简模型：转速以 10% 的速率朝控制量 u 逼近（一阶惯性环节） */
+/* First-order motor model: speed moves 10% toward control input u each step. */
 static float motor_step(float speed, float u)
 {
     return speed + 0.1f * (u - speed);
@@ -12,7 +12,7 @@ static float motor_step(float speed, float u)
 
 int main(void)
 {
-    pid_t speed_pid;
+    pid_ctrl_t speed_pid;
     float speed = 0.0f;
 
     pid_init(&speed_pid, 2.0f, 0.0f, 0.0f, -1000.0f, 1000.0f);

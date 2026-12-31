@@ -3,7 +3,7 @@
 #include <math.h>
 #include "pid.h"
 
-/* 参数实验台：exp kp ki kd  —— 一行看完一组参数的表现 */
+/* Parameter lab: param_lab kp ki kd -- metrics for one parameter set. */
 static float motor_step(float speed, float u)
 {
     return speed + 0.1f * (u - speed);
@@ -12,14 +12,14 @@ static float motor_step(float speed, float u)
 int main(int argc, char **argv)
 {
     if (argc < 4) {
-        printf("usage: exp kp ki kd\n");
+        printf("usage: param_lab kp ki kd\n");
         return 1;
     }
     float kp = (float)atof(argv[1]);
     float ki = (float)atof(argv[2]);
     float kd = (float)atof(argv[3]);
 
-    pid_t p;
+    pid_ctrl_t p;
     pid_init(&p, kp, ki, kd, -1000.0f, 1000.0f);
 
     float speed = 0.0f, peak = 0.0f, trough = 0.0f;
@@ -41,6 +41,6 @@ int main(int argc, char **argv)
 
     printf("kp=%-5g ki=%-5g kd=%-5g | peak=%9.1f trough=%9.1f | settle=%4d | final=%9.2f\n",
            kp, ki, kd, peak, trough, settle, speed);
-    if (diverged) printf("                                  ^^^ 发散：震荡越来越大会失控\n");
+    if (diverged) printf("                                  ^^^ diverged: oscillation grows without bound\n");
     return 0;
 }
